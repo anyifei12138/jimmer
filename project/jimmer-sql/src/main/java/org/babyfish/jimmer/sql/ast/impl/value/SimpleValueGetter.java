@@ -96,19 +96,26 @@ class SimpleValueGetter extends AbstractValueGetter {
         if (table != null && astContext != null) {
             SqlBuilder sqlBuilder = builder.assertSimple();
             TableImplementor<?> tableImplementor = TableProxies.resolve(table, astContext);
-            if (renderJoinedTypeBranchColumn(builder, tableImplementor, columnProp, columnName)) {
-                return;
-            }
             if (valueProp.isId() && (rawId || TableUtils.isRawIdAllowed(tableImplementor, builder.sqlClient()))) {
                 RealTable realTable = tableImplementor.realTableForRender(builder);
                 String middleTableAlias = sqlBuilder.middleTableAlias(realTable);
                 if (middleTableAlias != null) {
                     builder.sql(middleTableAlias).sql(".").sql(columnName);
                 } else {
-                    TableImplementor<?> parent = tableImplementor.getParent();
-                    parent.realTableForRender(builder).renderColumn(builder, columnName, true, null, null);
+                    String branchAlias = TableImplementor.joinedTypeBranchForeignKeyAlias(builder, tableImplementor);
+                    if (branchAlias != null) {
+                        builder.sql(branchAlias).sql(".").sql(columnName);
+                    } else {
+                        tableImplementor
+                                .getParent()
+                                .realTableForRender(builder)
+                                .renderColumn(builder, columnName, true, null, null);
+                    }
                 }
             } else {
+                if (renderJoinedTypeBranchColumn(builder, tableImplementor, columnProp, columnName)) {
+                    return;
+                }
                 tableImplementor.realTableForRender(builder).renderColumn(builder, columnName, false, null, null);
             }
             return;

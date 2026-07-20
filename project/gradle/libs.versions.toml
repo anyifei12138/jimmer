@@ -1,4 +1,5 @@
 [versions]
+addzero = "2026.07.15.2"
 antlr = "4.13.0"
 buildconfig = "5.3.5"
 caffeine = "2.9.1"
@@ -8,8 +9,7 @@ intellijAnnotations = "12.0"
 jackson2 = "2.15.2"
 jackson3 = "3.0.3"
 jacksonAnnotations = "2.21"
-jakartaValidation = "2.0.2"
-jakartaee = "9.0.0"
+jakartaValidation = "3.0.2"
 javapoet = "1.13.0"
 javaxValidation = "2.0.1.Final"
 jetbrainsAnnotations = "24.0.0"
@@ -34,6 +34,22 @@ swaggerUi = "5.31.0"
 scalar = "0.5.47"
 
 [libraries]
+
+addzero-lsi-core = { group = "site.addzero", name = "lsi-core", version.ref = "addzero" }
+addzero-lsi-ksp = { group = "site.addzero", name = "lsi-ksp", version.ref = "addzero" }
+addzero-lsi-apt = { group = "site.addzero", name = "lsi-apt", version.ref = "addzero" }
+addzero-ddlgenerator-core = { group = "site.addzero", name = "ddlgenerator-core", version.ref = "addzero" }
+addzero-ddlgenerator-lsi-adaptor = { group = "site.addzero", name = "ddlgenerator-lsi-adaptor", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-mysql = { group = "site.addzero", name = "ddlgenerator-dialect-mysql", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-postgresql = { group = "site.addzero", name = "ddlgenerator-dialect-postgresql", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-h2 = { group = "site.addzero", name = "ddlgenerator-dialect-h2", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-sqlite = { group = "site.addzero", name = "ddlgenerator-dialect-sqlite", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-sqlserver = { group = "site.addzero", name = "ddlgenerator-dialect-sqlserver", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-oracle = { group = "site.addzero", name = "ddlgenerator-dialect-oracle", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-dm = { group = "site.addzero", name = "ddlgenerator-dialect-dm", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-kingbase = { group = "site.addzero", name = "ddlgenerator-dialect-kingbase", version.ref = "addzero" }
+addzero-ddlgenerator-dialect-taos = { group = "site.addzero", name = "ddlgenerator-dialect-taos", version.ref = "addzero" }
+addzero-tool-database-model = { group = "site.addzero", name = "tool-database-model", version.ref = "addzero" }
 antlr = { group = "org.antlr", name = "antlr4", version.ref = "antlr" }
 
 caffeine = { group = "com.github.ben-manes.caffeine", name = "caffeine", version.ref = "caffeine" }
@@ -55,7 +71,6 @@ jackson3-databind = { group = "tools.jackson.core", name = "jackson-databind", v
 jackson3-module-kotlin = { group = "tools.jackson.module", name = "jackson-module-kotlin", version.ref = "jackson3" }
 
 jakarta-validation-api = { group = "jakarta.validation", name = "jakarta.validation-api", version.ref = "jakartaValidation" }
-jakartaee-api = { group = "jakarta.platform", name = "jakarta.jakartaee-api", version.ref = "jakartaee" }
 
 javapoet = { group = "com.squareup", name = "javapoet", version.ref = "javapoet" }
 
@@ -99,6 +114,7 @@ spring-boot-configurationProcessor = { group = "org.springframework.boot", name 
 spring-boot-starter-jdbc = { group = "org.springframework.boot", name = "spring-boot-starter-jdbc", version.ref = "springBoot" }
 spring-boot-starter-json = { group = "org.springframework.boot", name = "spring-boot-starter-json", version.ref = "springBoot" }
 spring-boot-starter-web = { group = "org.springframework.boot", name = "spring-boot-starter-web", version.ref = "springBoot" }
+spring-boot-starter-validation = { group = "org.springframework.boot", name = "spring-boot-starter-validation", version.ref = "springBoot" }
 spring-boot-starter-test = { group = "org.springframework.boot", name = "spring-boot-starter-test", version.ref = "springBoot" }
 
 spring-data-commons = { group = "org.springframework.data", name = "spring-data-commons", version.ref = "springBoot" }

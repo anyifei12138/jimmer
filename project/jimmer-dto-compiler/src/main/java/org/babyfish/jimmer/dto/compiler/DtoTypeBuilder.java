@@ -39,6 +39,10 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
 
     final List<Token> negativePropAliasTokens;
 
+    final Set<String> inheritedPropAliases;
+
+    final List<DtoFragmentUse<T, P>> includedFragments;
+
     private DtoType<T, P> dtoType;
 
     private AliasPattern currentAliasGroup;
@@ -58,6 +62,32 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
             List<DtoParser.TypeRefContext> superInterfaces,
             CompilerContext<T, P> ctx
     ) {
+        this(
+                parentProp,
+                baseType,
+                body,
+                name,
+                doc,
+                modifiers,
+                annotations,
+                superInterfaces,
+                ctx,
+                Collections.emptySet()
+        );
+    }
+
+    DtoTypeBuilder(
+            DtoPropBuilder<T, P> parentProp,
+            T baseType,
+            DtoParser.DtoBodyContext body,
+            Token name,
+            String doc,
+            Set<DtoModifier> modifiers,
+            List<DtoParser.AnnotationContext> annotations,
+            List<DtoParser.TypeRefContext> superInterfaces,
+            CompilerContext<T, P> ctx,
+            Set<String> inheritedPropAliases
+    ) {
         this.parentProp = parentProp;
         this.baseType = baseType;
         this.ctx = ctx;
@@ -69,6 +99,16 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
         this.flatPositiveProps = new ArrayList<>();
         this.negativePropAliasMap = new LinkedHashMap<>();
         this.negativePropAliasTokens = new ArrayList<>();
+        this.inheritedPropAliases = inheritedPropAliases;
+        if (body.includes.isEmpty()) {
+            this.includedFragments = Collections.emptyList();
+        } else {
+            List<DtoFragmentUse<T, P>> includedFragments = new ArrayList<>(body.includes.size());
+            for (DtoParser.IncludeContext include : body.includes) {
+                includedFragments.add(ctx.resolveFragment(include, baseType));
+            }
+            this.includedFragments = Collections.unmodifiableList(includedFragments);
+        }
         this.doc = doc;
         this.modifiers = Collections.unmodifiableSet(modifiers);
         if (annotations.isEmpty()) {
@@ -619,6 +659,13 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
         return dtoType;
     }
 
+    Map<String, AbstractProp> buildFragment(DtoType<T, P> ownerType) {
+        dtoType = ownerType;
+        Map<String, AbstractProp> propMap = resolveDeclaredProps();
+        validateUnusedNegativePropTokens();
+        return propMap;
+    }
+
     private DtoPolymorphism<T, P> buildPolymorphism() {
         DtoParser.TypesBlockContext block = typesBlock;
         if (block == null) {
@@ -706,7 +753,8 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
                 modifiers,
                 branch.annotations,
                 branch.superInterfaces,
-                ctx
+                ctx,
+                declaredProps.keySet()
         ).build();
         validateNoNestedTypesBlock(branchType, branch.dtoBody());
         return new DtoPolymorphicBranch<>(
@@ -785,7 +833,8 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
                 modifiers,
                 branch.annotations,
                 branch.superInterfaces,
-                ctx
+                ctx,
+                declaredProps.keySet()
         ).build();
         validateNoNestedTypesBlock(branchType, branch.dtoBody());
         return new DtoPolymorphicBranch<>(
@@ -841,7 +890,7 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
     }
 
     private T resolveTypeBranchType(DtoParser.TypeBranchContext branch) {
-        String qualifiedName = ctx.resolve(branch.targetType);
+        String qualifiedName = ctx.resolveImmutableType(branch.targetType);
         T targetType = ctx.getType(qualifiedName);
         if (targetType == null) {
             throw ctx.exception(
@@ -922,10 +971,7 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
             DtoPolymorphicBranch<T, P> defaultBranch,
             List<DtoPolymorphicBranch<T, P>> typeBranches
     ) {
-        Set<String> baseAliases = new HashSet<>();
-        for (AbstractProp prop : dtoType.getProps()) {
-            baseAliases.add(prop.getAlias());
-        }
+        Set<String> baseAliases = declaredProps.keySet();
         if (defaultBranch != null) {
             validateBranchPropAliases(baseAliases, defaultBranch);
         }
@@ -956,14 +1002,35 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
             return this.declaredProps;
         }
         Map<String, AbstractProp> declaredPropMap = new LinkedHashMap<>();
+        for (DtoFragmentUse<T, P> use : includedFragments) {
+            mergeFragmentProps(
+                    declaredPropMap,
+                    use.fragment.resolve(dtoType, modifiers),
+                    use
+            );
+        }
+        mergeFragmentProps(declaredPropMap, resolveLocalDeclaredProps(), null);
+        for (Map.Entry<String, Boolean> e : negativePropAliasMap.entrySet()) {
+            if (declaredPropMap.remove(e.getKey()) != null ||
+                    inheritedPropAliases.contains(e.getKey()) ||
+                    autoPropMap.containsKey(e.getKey())) {
+                e.setValue(true);
+            }
+        }
+        return this.declaredProps = Collections.unmodifiableMap(declaredPropMap);
+    }
+
+    private Map<String, AbstractProp> resolveLocalDeclaredProps() {
+        Map<String, AbstractProp> declaredPropMap = new LinkedHashMap<>();
         for (DtoPropBuilder<T, P> builder : autoPropMap.values()) {
-            if (isExcluded(builder.getAlias()) || positivePropMap.containsKey(builder.getBaseProp())) {
+            if (inheritedPropAliases.contains(builder.getAlias()) ||
+                    positivePropMap.containsKey(builder.getBaseProp())) {
                 continue;
             }
             addProps(builder, declaredPropMap);
         }
         for (AbstractPropBuilder builder : aliasPositivePropMap.values()) {
-            if (isExcluded(builder.getAlias()) || declaredPropMap.containsKey(builder.getAlias())) {
+            if (declaredPropMap.containsKey(builder.getAlias())) {
                 continue;
             }
             addProps(builder, declaredPropMap);
@@ -981,9 +1048,6 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
                     );
                 }
                 AbstractProp flatProp = flatProp(head, deeperProp, null, true);
-                if (isExcluded(flatProp.getAlias())) {
-                    continue;
-                }
                 if (declaredPropMap.put(flatProp.getAlias(), flatProp) != null) {
                     throw ctx.exception(
                             flatProp.getAliasLine(),
@@ -995,7 +1059,29 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
                 }
             }
         }
-        return this.declaredProps = Collections.unmodifiableMap(declaredPropMap);
+        return declaredPropMap;
+    }
+
+    private void mergeFragmentProps(
+            Map<String, AbstractProp> outMap,
+            Map<String, AbstractProp> props,
+            DtoFragmentUse<T, P> use
+    ) {
+        for (AbstractProp prop : props.values()) {
+            if (outMap.put(prop.getAlias(), prop) != null) {
+                int line = use != null ?
+                        use.ast.fragmentType.start.getLine() :
+                        prop.getAliasLine();
+                int col = use != null ?
+                        use.ast.fragmentType.start.getCharPositionInLine() :
+                        prop.getAliasColumn();
+                throw ctx.exception(
+                        line,
+                        col,
+                        "Duplicated property alias \"" + prop.getAlias() + "\""
+                );
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -1090,14 +1176,6 @@ class DtoTypeBuilder<T extends BaseType, P extends BaseProp> {
                 nullGuardProp,
                 targetType
         );
-    }
-
-    private boolean isExcluded(String alias) {
-        if (!negativePropAliasMap.containsKey(alias)) {
-            return false;
-        }
-        negativePropAliasMap.put(alias, true);
-        return true;
     }
 
     private void validateUnusedNegativePropTokens() {
